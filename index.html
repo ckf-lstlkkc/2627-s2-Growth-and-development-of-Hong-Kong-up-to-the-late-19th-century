@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>歷史科溫習小遊戲 - 百萬富翁挑戰</title>
+    <style>
+        :root {
+            --theme-color: #003366;
+            --bg-color: #0a0a2a;
+            --text-color: #ffffff;
+            --accent-color: #ffd700;
+        }
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
+        .container { background: linear-gradient(145deg, var(--theme-color), #000000); border: 2px solid var(--accent-color); border-radius: 15px; padding: 30px; width: 100%; max-width: 600px; box-shadow: 0 0 20px rgba(255, 215, 0, 0.2); }
+        h1, h2, h3 { text-align: center; color: var(--accent-color); }
+        .screen { display: none; }
+        .screen.active { display: block; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: var(--accent-color); }
+        .form-group input { width: 100%; padding: 10px; box-sizing: border-box; border-radius: 5px; border: none; font-size: 16px; }
+        .btn { width: 100%; padding: 12px; background-color: var(--accent-color); color: #000; font-weight: bold; font-size: 18px; border: none; border-radius: 5px; cursor: pointer; transition: 0.2s; margin-top: 10px; }
+        .btn:hover { background-color: #fff; transform: scale(1.02); }
+        .info-bar { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 20px; color: var(--accent-color); border-bottom: 1px solid var(--accent-color); padding-bottom: 10px; }
+        .question-text { font-size: 20px; line-height: 1.5; margin-bottom: 20px; min-height: 80px; }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .option-btn { background-color: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid var(--accent-color); padding: 15px; border-radius: 8px; cursor: pointer; text-align: left; font-size: 16px; transition: 0.3s; }
+        .option-btn:hover { background-color: rgba(255, 215, 0, 0.3); }
+        .option-btn.correct { background-color: #28a745 !important; border-color: #28a745; color: white; }
+        .option-btn.wrong { background-color: #dc3545 !important; border-color: #dc3545; color: white; }
+        .fill-input { width: 100%; padding: 15px; font-size: 18px; text-align: center; margin-bottom: 15px; border-radius: 5px; border: none; box-sizing: border-box;}
+        .feedback { text-align: center; font-size: 22px; font-weight: bold; margin-top: 20px; min-height: 30px; }
+        .explanation-box { margin-top: 15px; padding: 15px; background: rgba(255, 255, 255, 0.15); border-left: 5px solid var(--accent-color); border-radius: 4px; display: none; line-height: 1.6; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: rgba(255,255,255,0.1); }
+        th, td { border: 1px solid var(--accent-color); padding: 10px; text-align: center; }
+        th { background-color: var(--theme-color); color: var(--accent-color); }
+        .loading-text { text-align: center; color: var(--accent-color); font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-screen" class="screen active">
+        <h1 id="ui-title">歷史科溫習遊戲 - 百萬富翁挑戰</h1>
+        <div class="form-group">
+            <label>班別及學號 (例: 2A01)</label>
+            <input type="text" id="input-class" required>
+        </div>
+        <div class="form-group">
+            <label>姓名</label>
+            <input type="text" id="input-name" required>
+        </div>
+        <div class="form-group">
+            <label>通關密碼</label>
+            <input type="password" id="input-pw" required>
+        </div>
+        <button class="btn" onclick="startGame()">開始遊戲</button>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="info-bar">
+            <span id="ui-qnum">題數: 1/20</span>
+            <span id="ui-timer">⏳ 30s</span>
+            <span id="ui-score">分數: 0</span>
+        </div>
+        <div class="question-text" id="question-text">題目載入中...</div>
+        
+        <div class="options-grid" id="mc-area"></div>
+        
+        <div id="fill-area" style="display:none;">
+            <input type="text" id="fill-input" class="fill-input" placeholder="請輸入答案...">
+            <button id="fill-submit-btn" class="btn" onclick="checkFillAnswer()">確定提交</button>
+        </div>
+        
+        <div class="feedback" id="feedback"></div>
+        <div class="explanation-box" id="explanation-box"></div>
+        <button id="next-btn" class="btn" style="display: none;" onclick="nextQuestion()">下一題</button>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <h1>🎉 遊戲完成！</h1>
+        <h2 id="final-cert"></h2>
+        <p style="text-align:center;">總得分: <span id="final-score" style="color:var(--accent-color);font-size:24px;">0</span> 分</p>
+        <p style="text-align:center;">總耗時: <span id="final-time">0</span> 秒</p>
+        <hr style="border-color:var(--accent-color);">
+        <h3>🏆 英雄榜 (Top 10)</h3>
+        <div id="leaderboard-container" class="loading-text">成績結算上傳中，請稍候...</div>
+    </div>
+</div>
+
+<script>
+const GAME_CONFIG = {
+    gameTitle: "十九世紀香港的殖民管治與社會經濟發展 - 百萬富翁挑戰",
+    themeColor: "#003366", 
+    password: "school2026", 
+    gasUrl: "https://script.google.com/macros/s/AKfycbwDZi3neRD9TMXiufoMSsOKQqPCoSFiQVXXha5De76a6rYigC-Aw3ZlRZ6sdYSvGdCR-Q/exec", 
+    
+    // 選擇題庫（共 45 題，已全面加上固定 A, B, C, D 標籤與修正錯字）
+    mcQuestions: [
+        { question: "英國於哪一年強迫中國簽署《展拓香港界址專條》？", options: ["A. 1842年", "B. 1860年", "C. 1888年", "D. 1898年"], answer: "D. 1898年", ex: "英國於1898年強迫清廷簽署《展拓香港界址專條》，租借新界，期限為99年。" },
+        { question: "根據《展拓香港界址專條》，英國向中國租借了哪些地域？", options: ["A. 香港島", "B. 九龍半島界限街以南", "C. 九龍界限街以北、深圳河以南的地域及島嶼", "D. 新界及廣州"], answer: "C. 九龍界限街以北、深圳河以南的地域及島嶼", ex: "《展拓香港界址專條》所租借的範圍即為今日我們所稱的「新界」及鄰近島嶼。" },
+        { question: "英皇駐港管治的代表是誰？", options: ["A. 輔政司", "B. 香港總督", "C. 律政司", "D. 庫務司"], answer: "B. 香港總督", ex: "香港總督（簡稱港督）是英國君主在香港的代表，直屬英國殖民地事務部。" },
+        { question: "下列哪一項是庫務司（後稱財政司）的職責？", options: ["A. 制定政府預算、處理財政事務", "B. 草擬法律及管理檢控事宜", "C. 統領各政府部門", "D. 管理華人事務"], answer: "A. 制定政府預算、處理財政事務", ex: "庫務司專責理財，負責制定政府年度預算及管轄香港的財政事務。" },
+        { question: "【複式題】定例局（後稱立法局）的主要工作職責包括：\nI. 審議法案 II. 審議政府撥款 III. 起草法案", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "A. 只有 I, II", ex: "早期定例局負責審議法案與撥款；起草法案的工作主要由律政司負責，而非定例局。" },
+        { question: "早期的議政局及定例局的「非官守議員」通常由甚麼人士出任？", options: ["A. 英國皇室成員", "B. 駐港英軍", "C. 社會人士", "D. 政府官員"], answer: "C. 社會人士", ex: "官守議員由政府官員兼任，非官守議員則由港督委任社會知名人士（早期多為英商）出任。" },
+        { question: "香港跟從英國的司法制度，確保按法律裁決、公平審判及給予甚麼權利？", options: ["A. 減刑", "B. 赦免罪犯", "C. 參與立法", "D. 上訴機會"], answer: "D. 上訴機會", ex: "司法獨立與公平審判制度下，訴訟當事人如對判決不服，享有向上級法院提出上訴的權利。" },
+        { question: "【複式題】關於早期的管治特色，英國政府如何監督香港管治？\nI. 港督與主要官員由英國委任 II. 有權刪改或廢除香港法律 III. 負責香港本地行政與經濟事務", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "A. 只有 I, II", ex: "本地行政與經濟由香港政府直接處理，英國政府主要透過人事任免權及法律否決權來實施宏觀監督。" },
+        { question: "根據早期的管治特色，港督在施政時如遇上重大問題，必須向誰請示？", options: ["A. 英國政府", "B. 首席按察司", "C. 華人領袖", "D. 議政局"], answer: "A. 英國政府", ex: "雖然港督在港權力極大，但在處理外交、軍事或重大政策時必須向英國政府（殖民地事務部）請示。" },
+        { question: "早期的香港政治幾近全由甚麼人壟斷？", options: ["A. 華人精英", "B. 英國人", "C. 歐籍神職人員", "D. 印度商人"], answer: "B. 英國人", ex: "香港管治初期實行殖民管治，政權、主要官員及兩局席位幾乎完全由英籍人士主導與壟斷。" },
+        { question: "【複式題】在英國規定範圍內，港督在司法上享有的極大權力包括：\nI. 赦免罪犯 II. 減刑 III. 隨意罷免首席按察司", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "A. 只有 I, II", ex: "為維持司法獨立，港督不能隨意罷免首席按察司，必須經過英國樞密院的嚴格批准。" },
+        { question: "香港法治基礎建基於最高法院作為甚麼性質的司法機關？", options: ["A. 附屬於港督", "B. 獨立", "C. 附屬於定例局", "D. 附屬於輔政司署"], answer: "B. 獨立", ex: "司法獨立是香港法治的核心，最高法院獨立於行政機關（港督）與立法機關（定例局）。" },
+        { question: "【複式題】早期香港政府全面實行委任制度，以下哪些職位曾由港督委任？\nI. 議政局議員 II. 定例局議員 III. 輔政司", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "A. 只有 I, II", ex: "兩局議員由港督委任，但輔政司屬於主要官僚官員，是由英國政府直接考核與委任的。" },
+        { question: "英國於1841年佔領香港島後宣布香港為自由港，在該政策下有何特色？", options: ["A. 限制外國商船進入", "B. 徵收高昂進口稅", "C. 只允許華人商船停泊", "D. 商船毋須繳交港口稅"], answer: "D. 商船毋須繳交港口稅", ex: "自由港政策的核心是不徵收關稅，商船進出毋須繳交港口稅，這極大地促進了轉口貿易。" },
+        { question: "【複式題】早期英國殖民管治香港的特徵有哪些？\nI. 港督擁有極大權力 II. 華人享有高度政治自治 III. 英籍人士主導政府", options: ["A. 只有 I, III", "B. 只有 I, II", "C. 只有 II, III", "D. I, II 及 III"], answer: "A. 只有 I, III", ex: "早期管治高度集權於港督，並由英籍人士壟斷，華人在政治上受到防範，並無自治權。" },
+        { question: "【複式題】針對十九世紀香港學校不足的教育問題，政府採取了哪些解決方法？\nI. 興建官校 II. 強制所有學童入學 III. 資助辦學團體興辦學校", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "B. 只有 I, III", ex: "十九世紀政府並無推行強迫入學政策。政府主要採取設立官立學校以及推行「資助計劃」鼓勵教會與民間辦學。" },
+        { question: "十九世紀香港的「經濟支柱」是甚麼？", options: ["A. 製造業", "B. 航運業", "C. 銀行業", "D. 轉口貿易"], answer: "D. 轉口貿易", ex: "憑藉優良的深水港與自由港政策，香港在十九世紀迅速發展成為連接中國與世界的轉口貿易港。" },
+        { question: "黃埔船塢公司是十九世紀香港哪一個行業的代表企業？", options: ["A. 航運業", "B. 銀行業", "C. 造船業與船舶修理業", "D. 製造業"], answer: "C. 造船業與船舶修理業", ex: "配合日益繁忙的國際航運，香港的造船及修船業發展迅速，黃埔船塢即為當時的行業巨頭。" },
+        { question: "【複式題】至十九世紀末，哪些群體因從商致富，所繳稅項佔政府稅收達九成？\nI. 華商 II. 歐美神職人員 III. 買辦", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "B. 只有 I, III", ex: "十九世紀中後期，華商（如南北行商）與買辦階層迅速崛起，成為香港社會經濟的真正支柱。" },
+        { question: "十九世紀的香港製造業處於萌芽階段，起初的工廠主要生產甚麼？", options: ["A. 肥皂與火柴", "B. 船具與建築材料", "C. 紡織品與鐘錶", "D. 塑膠與煙草"], answer: "B. 船具與建築材料", ex: "早期的現代工業主要為航運業與本地建設服務，以生產船具、繩索、水泥及磚石等建築材料為主。" },
+        { question: "到了1880-1890年代，華資工廠相繼建成，主要製造下列哪些日用品？", options: ["A. 塑膠與電子零件", "B. 船具與建築材料", "C. 紡織品與鐘錶", "D. 肥皂、煙草、火柴"], answer: "D. 肥皂、煙草、火柴", ex: "十九世紀末期，華資開始投入民生輕工業，相繼開設了肥皂廠、煙草廠及火柴廠等。" },
+        { question: "【複式題】英國人奪取香港主要出於經濟考慮，因此對佔多數的華人實施了哪些政策？\nI. 實行嚴格監控 II. 提供全面社會福利 III. 推行歧視措施", options: ["A. 只有 I, II", "B. 只有 I, III", "C. 只有 II, III", "D. I, II 及 III"], answer: "B. 只有 I, III", ex: "早期殖民政府對華人採取防範高壓政策，實施宵禁等嚴格監控及華洋分隔等歧視措施，幾乎無社會福利。" },
+        { question: "【複式題】十九世紀有哪些著名的外資洋行進駐香港處理貿易？\nI. 南北行 II. 怡和洋行 III. 太古洋行", options: ["A. 只有 II, III", "B. 只有 I, II", "C. 只有 I, III", "D. I, II 及 III"], answer: "A. 只有 II, III", ex: "怡和洋行與太古洋行是著名的英資外資洋行；南北行則是華商所組織的華資貿易商行。" },
+        { question: "根據早期法例，華人未經誰的許可，不能舉行或參加公共集會？", options: ["A. 港督", "B. 警務處長", "C. 華民政務司", "D. 輔政司"], answer: "A. 港督", ex: "早期法律嚴厲防範華人串聯，法例明文規定華人未經港督特別批准，禁止舉行公共集會。" },
+        { question: "1888年通過的《歐洲人區域保留條例》體現了政府對華人的哪一項歧視措施？", options: ["A. 限制參政", "B. 華洋分隔", "C. 增加稅收", "D. 嚴懲華人"], answer: "B. 華洋分隔", ex: "該條例規定太平山區等特定高級住宅區只准歐洲人居住，禁止華人遷入，是典型的華洋分隔歧視政策。" },
+        { question: "【複式題】在管治早期，警察有權對華人採取甚麼嚴格監控行動？\nI. 隨意沒收華人財產 II. 隨時搜查華人住宅 III. 逮捕可疑的華人", options: ["A. 只有 II, III", "B. 只有 I, II", "C. 只有 I, III", "D. I, II 及 III"], answer: "A. 只有 II, III", ex: "早期法例賦予警察極大權力，可隨時搜查華人住宅並逮捕無身份證明的可疑華人，但財產沒收仍需合法手續。" },
+        { question: "【複式題】本地華人團體九龍樂善堂早年的服務與貢獻包括下列哪些？\nI. 處理全港的供水 II. 調解各鄉紛爭 III. 設置義塚安葬遺體", options: ["A. 只有 II, III", "B. 只有 I, II", "C. 只有 I, III", "D. I, II 及 III"], answer: "A. 只有 II, III", ex: "全港供水屬於政府基建工程。樂善堂作為民間慈善組織，早期主要提供調解紛爭、施醫贈藥及設置義塚安葬無依者。" },
+        { question: "在十九世紀下半葉，香港人口大幅增長，外來人口主要以哪一類人士為主？", options: ["A. 歐美人士", "B. 印度人", "C. 東南亞人", "D. 內地移居人士"], answer: "D. 內地移居人士", ex: "十九世紀因內地爆發太平天國運動等動亂，大量內地難民與華工移居香港，成為人口增長的主力。" },
+        { question: "香港早期的公共衛生狀況惡劣，尤其是哪一個華人聚居的地區曾嚴重爆發疫症？", options: ["A. 旺角", "B. 深水埗", "C. 太平山區", "D. 灣仔"], answer: "C. 太平山區", ex: "1894年，華人稠密、衛生惡劣的「太平山區」爆發嚴重的鼠疫，導致數千人死亡。" },
+        { question: "【複式題】十九世紀時，早期香港政府的管治與華人社會之間存在隔閡，其主要原因包括下列哪些？\nI. 華人普遍享有英國本土的政治權利 II. 英國官員大多不諳華語，難以與華人溝通 III. 政府對華人採取防範及高壓的管治政策", options: ["A. 只有 II, III", "B. 只有 I, II", "C. 只有 I, III", "D. I, II 及 III"], answer: "A. 只有 II, III", ex: "早期華人完全沒有政治權利。隔閡來自於語言不通（官員不懂華語）以及政府的高壓防範政策。" },
+        { question: "針對早期的治安與海盜為患問題，政府成立香港警隊並主力招聘甚麼人出任警員？", options: ["A. 華人", "B. 英國海軍", "C. 印度人", "D. 專業僱傭兵"], answer: "C. 印度人", ex: "早期政府不信任華人，開頭大量從英國及印度（特別是旁遮普邦）招聘人員組成警隊主力。" },
+        { question: "為了解決土地供不應求的問題，政府展開了填海工程，該工程主要在哪些地區進行？", options: ["A. 大嶼山及西貢沿岸", "B. 新界北部及離島", "C. 香港島南部及東區", "D. 香港島北部及九龍半島沿岸"], answer: "D. 香港島北部及九龍半島沿岸", ex: "早期的填海工程完全集中在商業核心區，即香港島北部（如中環、灣仔）及九龍半島沿岸。" },
+        { question: "【複式題】直至十九世紀末，為籠絡華人精英，政府委任華人領袖出任哪些職位？\nI. 太平紳士 II. 潔淨局議員 III. 定例局非官守議員", options: ["A. I, II 及 III", "B. 只有 I, II", "C. 只有 I, III", "D. 只有 II, III"], answer: "A. I, II 及 III", ex: "十九世紀末政府轉向籠絡策略，華人精英開始獲委任為太平紳士，進入潔淨局及定例局擔任非官守議員。" },
+        { question: "早期香港政府架構中，負責草擬法律及管理檢控事宜的官員是：", options: ["A. 輔政司", "B. 庫務司", "C. 律政司", "D. 華民政務司"], answer: "C. 律政司", ex: "律政司是香港政府的法律顧問，全權負責草擬法律條文以及掌控刑事檢控事宜。" },
+        { question: "下列哪一項是東華醫院成立初期的社會背景？", options: ["A. 華人抗拒西醫和西藥", "B. 拐帶婦孺問題嚴重", "C. 用地供不應求", "D. 警察人手嚴重不足"], answer: "A. 華人抗拒西醫和西藥", ex: "當時來港華人普遍不信西醫，生病無錢醫治，故華人精英倡建東華醫院，提供中醫中藥治療。" },
+        { question: "【複式題】十九世紀的海外宗教團體積極參與社會服務，其貢獻包括：\nI. 收容孤兒與殘疾人士 II. 參與辦學 III. 建設醫院", options: ["A. I, II 及 III", "B. 只有 I, II", "C. 只有 I, III", "D. 只有 II, III"], answer: "A. I, II 及 III", ex: "西方傳教士和宗教團體來港後，全面投入興辦學校、設立孤兒院、殘疾收容所及西醫醫院等慈善事業。" },
+        { question: "華人精英律師伍廷芳於哪一年被委任為定例局首位華人非官守議員？", options: ["A. 1841年", "B. 1880年", "C. 1888年", "D. 1898年"], answer: "B. 1880年", ex: "1880年伍廷芳獲委任，打破了定例局全由洋人壟斷的局面，是華人參政的里程碑。" },
+        { question: "十九世紀時，香港的外交與軍事事務由誰全權負責？", options: ["A. 港督", "B. 英國政府", "C. 定例局", "D. 駐港英軍"], answer: "B. 英國政府", ex: "作為英國殖民地，香港絕無外交與軍事自主權，這兩項核心主權全由英國政府掌控。" },
+        { question: "【複式題】十九世紀外資銀行進駐香港，主要為從事貿易的公司提供甚麼服務？\nI. 貸款 II. 保險 III. 外幣匯兌", options: ["A. 只有 I, III", "B. 只有 I, II", "C. 只有 II, III", "D. I, II 及 III"], answer: "A. 只有 I, III", ex: "銀行主要提供資金貸款與外幣資金匯兌；保險服務通常由專門的保險公司或洋行兼營負責。" },
+        { question: "以下哪一項是保良局成立的社會背景？", options: ["A. 拐帶婦孺問題嚴重", "B. 華人抗拒西醫西藥", "C. 警員人手不足", "D. 用地供不應求"], answer: "A. 拐帶婦孺問題嚴重", ex: "十九世紀華工出洋繁盛，隨之而來的是嚴重的拐賣人口與婦孺問題，華商為此聯名上書創辦保良局以作保護。" },
+        { question: "為奠定法治基礎，首席按察司的罷免必須得到哪個英國機構的批准？", options: ["A. 英國定例局", "B. 英國殖民地事務部", "C. 英國樞密院", "D. 英國皇家海軍"], answer: "C. 英國樞密院", ex: "為防行政干預司法，港督無權撤換法官，罷免最高法院首席按察司必須經由英國樞密院裁決批准。" },
+        { question: "政府為十九世紀爆發疫症的地區進行消毒，這行動被稱為什麼？", options: ["A. 填海造地", "B. 華洋分隔", "C. 贈醫施藥", "D. 洗太平地"], answer: "D. 洗太平地", ex: "鼠疫後港府實施高壓清潔政策，對華人社區進行徹底搜查與全區消毒，民間稱之為「洗太平地」。" },
+        { question: "十九世紀進駐香港的外資銀行主要與轉口貿易相關，其代表企業是？", options: ["A. 中國銀行", "B. 恒生銀行", "C. 交通銀行", "D. 香港上海匯理銀行"], answer: "D. 香港上海匯理銀行", ex: "香港上海匯理銀行（即今匯豐銀行）於1865年成立，迅速成為東亞地區實力最強的外資銀行。" },
+        { question: "為改善惡劣的公共衛生，政府在華人住宅區處理了甚麼問題？", options: ["A. 供水及排污", "B. 電視廣播網絡", "C. 鐵路維修", "D. 設立圖書館"], answer: "A. 供水及排污", ex: "鼠疫爆發後，政府痛定思痛，大力鋪設乾淨的食水管道並修築地下排污渠，以徹底改善環境衛生。" },
+        { question: "十九世紀末，香港政府逐漸改變早期的對華高壓政策，開始籠絡華人精英。促成這一轉變的主要原因是甚麼？", options: ["A. 英國政府下令全面實行民主選舉", "B. 華人頻繁發起武裝起義推翻港英政府", "C. 華人精英在經濟上的影響力與日俱增", "D. 清朝政府派兵威脅收回香港"], answer: "C. 華人精英在經濟上的影響力與日俱增", ex: "隨著轉口貿易發展，華商所繳稅款已成政府財政核心，其巨大的經濟實力迫使政府必須給予政治地位以求穩定。" }
+    ],
+    
+    // 填充題庫（共 15 題）
+    fillQuestions: [
+        { question: "中國在第一次鴉片戰爭戰敗，1842年簽訂《________》，割讓香港島予英國。", answer: ["南京條約"], ex: "1842年《南京條約》是清廷與英國簽訂的第一個不平等條約，正式割讓香港島。" },
+        { question: "香港總督之下的主要官員中，負責統領各政府部門及公務員的是________。", answer: ["輔政司", "布政司"], ex: "輔政司（後改稱布政司，即今政務司司長）是香港公務員體系之首，負責協調各部門行政。" },
+        { question: "議政局及定例局的成員由港督委任，當中由政府官員出任的稱為「________議員」。", answer: ["官守"], ex: "由政府現職高級官員出任並兼任的兩局議席，法理上稱為「官守議員」。" },
+        { question: "英國於1841年佔領香港島，隨即宣布香港為________，發展轉口貿易。", answer: ["自由港"], ex: "自由港政策免徵關稅，吸引了大量各國商船前來停泊與交易，奠定香港轉口貿易基礎。" },
+        { question: "早期港督的諮詢機構中，負責就本港政策發展提供意見及起草法案的是________。", answer: ["議政局", "行政局"], ex: "議政局（後稱行政局，即今日的行政會議）是港督決策的最高核心諮詢與起草法律機構。" },
+        { question: "英國根據1843年頒布的《________》及《皇室訓令》確立架構和制度，開始管治香港。", answer: ["英皇制誥"], ex: "《英皇制誥》相當於殖民地時期的憲法性文件，賦予了港督統治香港的合法權力。" },
+        { question: "1844年，香港最高司法機關________（今高等法院）成立，確保按法律裁決及公平審判。", answer: ["最高法院"], ex: "最高法院的設立建立了香港獨立的司法體系，確立了近代英國普通法治的基石。" },
+        { question: "中國在第二次鴉片戰爭戰敗，1860年簽訂《________》，把九龍半島割讓予英國。", answer: ["北京條約"], ex: "1860年《北京條約》將九龍半島界限街以南的地域正式割讓予英國管轄。" },
+        { question: "香港政府在管治早期設立，專門負責管理華人事務的主要官員職位是________。", answer: ["華民政務司"], ex: "華民政務司專職作為政府與華人社會的溝通橋樑，後期亦負責籠絡與管理華人精英。" },
+        { question: "1888年通過的《歐洲人區域保留條例》，嚴禁________遷入歐籍人士專屬居住區。", answer: ["華人"], ex: "該條例是典型的種族分隔法例，明令禁止華人擅自遷入指定的歐洲人高尚住宅區。" },
+        { question: "1880年，被委任為定例局首位華人非官守議員的華人精英律師是________。", answer: ["伍廷芳"], ex: "伍廷芳是香港首位華人執業律師，他的獲委任標誌着華人領袖正式踏入香港政壇核心。" },
+        { question: "十九世紀香港政府為應對太平山區爆發的鼠疫，為該區消毒，此行動稱為「________」。", answer: ["洗太平地"], ex: "「洗太平地」是港府對抗鼠疫的強力清潔消毒行動，此詞彙後來演變為徹底大掃除的俗語。" },
+        { question: "面對早期警員不足、各種犯罪問題嚴重，香港政府允許成立民間治安組織「________」。", answer: ["團防局"], ex: "政府早期警力不足且不諳華語，遂允許華商出資成立團防局，僱用更練在華人社區巡邏治安。" },
+        { question: "1870年成立的香港首間華人醫院是________，為華人提供贈醫施藥及教育等服務。", answer: ["東華醫院"], ex: "東華醫院是香港歷史最悠久的華人慈善醫院，早期純粹提供傳統中醫中藥診治。" },
+        { question: "1882年於香港成立，主要目的是為防止誘拐婦孺、拯救和安置被拐婦孺的團體是________。", answer: ["保良局"], ex: "保良局以「保赤安良」為宗旨，成立初期的核心職能是打擊嚴重的拐賣婦孺罪行並收容受害者。" }
+    ]
+};
+
+let student = { classStr: "", name: "", score: 0, timeUsed: 0 };
+let currentPool = []; 
+let currentQIndex = 0;
+let timerInterval;
+let timeLeft = 0;
+let isAnswering = false;
+
+document.getElementById("ui-title").innerText = GAME_CONFIG.gameTitle;
+document.documentElement.style.setProperty('--theme-color', GAME_CONFIG.themeColor);
+
+function shuffle(array) {
+    let currentIndex = array.length, randomIndex;
+    while (currentIndex !== 0) {
+        randomIndex = Math.floor(Math.random() * currentIndex);
+        currentIndex--;
+        [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+    }
+    return array;
+}
+
+function startGame() {
+    student.classStr = document.getElementById("input-class").value.trim();
+    student.name = document.getElementById("input-name").value.trim();
+    const pw = document.getElementById("input-pw").value.trim();
+
+    if (!student.classStr || !student.name || !pw) {
+        alert("⚠️ 請填寫完整資料！");
+        return;
+    }
+    
+    if (pw.toLowerCase() !== GAME_CONFIG.password.toLowerCase()) {
+        alert("❌ 密碼錯誤，請向老師查詢");
+        return;
+    }
+
+    let mcShuffled = shuffle(GAME_CONFIG.mcQuestions.map(q => ({...q, type: "mc"}))).slice(0, 15);
+    let fillShuffled = shuffle(GAME_CONFIG.fillQuestions.map(q => ({...q, type: "fill"}))).slice(0, 5);
+    
+    currentPool = shuffle([...mcShuffled, ...fillShuffled]);
+
+    switchScreen("game-screen");
+    loadQuestion();
+}
+
+function loadQuestion() {
+    if (currentQIndex >= currentPool.length) {
+        endGame();
+        return;
+    }
+
+    isAnswering = false;
+    let q = currentPool[currentQIndex];
+    document.getElementById("ui-qnum").innerText = `題數: ${currentQIndex + 1}/${currentPool.length}`;
+    document.getElementById("question-text").innerText = q.question;
+    
+    document.getElementById("feedback").innerText = "";
+    document.getElementById("explanation-box").style.display = "none";
+    document.getElementById("next-btn").style.display = "none";
+
+    if (q.type === "mc") {
+        document.getElementById("mc-area").style.display = "grid";
+        document.getElementById("fill-area").style.display = "none";
+        
+        const mcArea = document.getElementById("mc-area");
+        mcArea.innerHTML = ""; 
+        
+        let ops = [...q.options]; // ❌ 完全依原順序，固定 ABCD 渲染
+        
+        ops.forEach(opt => {
+            let btn = document.createElement("button");
+            btn.className = "option-btn";
+            btn.textContent = opt;
+            btn.onclick = () => checkMcAnswer(btn, opt);
+            mcArea.appendChild(btn);
+        });
+        
+        timeLeft = 30; 
+    } else {
+        document.getElementById("mc-area").style.display = "none";
+        document.getElementById("fill-area").style.display = "block";
+        document.getElementById("fill-input").value = "";
+        document.getElementById("fill-input").disabled = false;
+        document.getElementById("fill-submit-btn").style.display = "block";
+        timeLeft = 40; 
+    }
+
+    startTimer();
+}
+
+function startTimer() {
+    clearInterval(timerInterval);
+    document.getElementById("ui-timer").innerText = `⏳ ${timeLeft}s`;
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        student.timeUsed++;
+        document.getElementById("ui-timer").innerText = `⏳ ${timeLeft}s`;
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            handleTimeout();
+        }
+    }, 1000);
+}
+
+function showExplanation(q) {
+    const expBox = document.getElementById("explanation-box");
+    expBox.innerHTML = `<strong>💡 題解說明：</strong>${q.ex}`;
+    expBox.style.display = "block";
+    document.getElementById("next-btn").style.display = "block";
+}
+
+function checkMcAnswer(btn, selected) {
+    if (isAnswering) return;
+    isAnswering = true;
+    clearInterval(timerInterval);
+    
+    let q = currentPool[currentQIndex];
+    let correctAns = q.answer;
+    
+    Array.from(document.getElementById("mc-area").children).forEach(b => b.disabled = true);
+    
+    if (selected === correctAns) {
+        btn.classList.add("correct");
+        let points = 100 + (timeLeft * 5);
+        student.score += points;
+        document.getElementById("ui-score").innerText = `分數: ${student.score}`;
+        
+        let fb = document.getElementById("feedback");
+        fb.innerText = `⭕ 正確！ (+${points}分)`;
+        fb.style.color = "#28a745";
+    } else {
+        btn.classList.add("wrong");
+        let fb = document.getElementById("feedback");
+        fb.innerText = `❌ 錯誤！`;
+        fb.style.color = "#dc3545";
+        
+        Array.from(document.getElementById("mc-area").children).forEach(b => {
+            if (b.textContent === correctAns) b.classList.add("correct");
+        });
+    }
+    
+    showExplanation(q);
+}
+
+function checkFillAnswer() {
+    if (isAnswering) return;
+    let inputVal = document.getElementById("fill-input").value.trim();
+    if (!inputVal) {
+        alert("請輸入答案後再提交！");
+        return;
+    }
+    
+    isAnswering = true;
+    clearInterval(timerInterval);
+    
+    document.getElementById("fill-input").disabled = true;
+    document.getElementById("fill-submit-btn").style.display = "none";
+    
+    let q = currentPool[currentQIndex];
+    let correctAnsArray = q.answer;
+    let isCorrect = correctAnsArray.some(ans => ans === inputVal);
+    
+    let fb = document.getElementById("feedback");
+    if (isCorrect) {
+        let points = 100 + (timeLeft * 5);
+        student.score += points;
+        document.getElementById("ui-score").innerText = `分數: ${student.score}`;
+        fb.innerText = `⭕ 正確！ (+${points}分)`;
+        fb.style.color = "#28a745";
+    } else {
+        fb.innerText = `❌ 錯誤！正確答案是：${correctAnsArray[0]}`;
+        fb.style.color = "#dc3545";
+    }
+    
+    showExplanation(q);
+}
+
+function handleTimeout() {
+    isAnswering = true;
+    let q = currentPool[currentQIndex];
+    
+    if (q.type === "mc") {
+        Array.from(document.getElementById("mc-area").children).forEach(b => {
+            b.disabled = true;
+            if (b.textContent === q.answer) b.classList.add("correct");
+        });
+    } else {
+        document.getElementById("fill-input").disabled = true;
+        document.getElementById("fill-submit-btn").style.display = "none";
+    }
+    
+    let fb = document.getElementById("feedback");
+    fb.innerText = `⏰ 時間到！`;
+    fb.style.color = "#dc3545";
+    
+    showExplanation(q);
+}
+
+function nextQuestion() {
+    currentQIndex++;
+    loadQuestion();
+}
+
+function endGame() {
+    clearInterval(timerInterval);
+    switchScreen("result-screen");
+    document.getElementById("final-score").innerText = student.score;
+    document.getElementById("final-time").innerText = student.timeUsed;
+    document.getElementById("final-cert").innerText = `${student.classStr} ${student.name}`;
+    
+    submitAndLoadBoard();
+}
+
+function submitAndLoadBoard() {
+    const details = {
+        'class': student.classStr,
+        'name': student.name,
+        'score': student.score,
+        'time': student.timeUsed
+    };
+    
+    let formBody = [];
+    for (let property in details) {
+        let encodedKey = encodeURIComponent(property);
+        let encodedValue = encodeURIComponent(details[property]);
+        formBody.push(encodedKey + "=" + encodedValue);
+    }
+    formBody = formBody.join("&");
+
+    fetch(GAME_CONFIG.gasUrl, {
+        method: "POST",
+        mode: "no-cors", 
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
+        },
+        body: formBody
+    })
+    .then(() => {
+        setTimeout(() => {
+            fetch(GAME_CONFIG.gasUrl)
+            .then(res => res.json())
+            .then(data => {
+                renderLeaderboard(data);
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById("leaderboard-container").innerText = "⚠️ 成績上傳成功！但未能成功載入最新排行榜。";
+            });
+        }, 800);
+    })
+    .catch(err => {
+        console.error(err);
+        document.getElementById("leaderboard-container").innerText = "⚠️ 上傳連線失敗，請檢查網絡或 API 設定。";
+    });
+}
+
+function renderLeaderboard(data) {
+    let html = `<table><tr><th>排名</th><th>姓名</th><th>分數</th></tr>`;
+    if (data && data.length > 0) {
+        const topData = data.slice(0, 10);
+        topData.forEach((row, idx) => {
+            html += `<tr><td>${idx + 1}</td><td>${escapeHtml(row.name)}</td><td>${row.score}</td></tr>`;
+        });
+    } else {
+        html += `<tr><td colspan="3">目前尚無記錄</td></tr>`;
+    }
+    html += `</table>`;
+    document.getElementById("leaderboard-container").innerHTML = html;
+}
+
+function escapeHtml(text) {
+    return text ? text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : '';
+}
+
+function switchScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+}
+</script>
+</body>
+</html>
